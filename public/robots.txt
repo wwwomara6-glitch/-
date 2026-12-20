@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://dteazclblq.onrender.com/sitemap.xml
