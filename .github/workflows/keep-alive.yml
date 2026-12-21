@@ -1,0 +1,21 @@
+name: Keep Render service awake
+
+# Render's free tier spins the service down after ~15 minutes without
+# inbound traffic. While spun down, Render serves a temporary
+# "Disallow: /" robots.txt, which Google caches and then reports the
+# site as "Blocked by robots.txt". Pinging every 10 minutes keeps the
+# real robots.txt (Allow: /) reachable for Googlebot.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping site to prevent spin-down
+        run: curl -fsS --retry 3 --retry-delay 20 --max-time 120 https://dteazclblq.onrender.com/robots.txt
