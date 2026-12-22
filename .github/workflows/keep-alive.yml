@@ -1,21 +1,31 @@
 name: Keep Render service awake
 
-# Render's free tier spins the service down after ~15 minutes without
-# inbound traffic. While spun down, Render serves a temporary
-# "Disallow: /" robots.txt, which Google caches and then reports the
-# site as "Blocked by robots.txt". Pinging every 10 minutes keeps the
-# real robots.txt (Allow: /) reachable for Googlebot.
+# Render's free tier spins down after ~15 minutes without inbound traffic.
+# While spun down, Render serves a temporary "Disallow: /" robots.txt that
+# Google caches. GitHub scheduled runs are often delayed or dropped (only
+# ~1/hour observed despite a */10 cron), so each run now pings repeatedly
+# for ~55 minutes to bridge gaps between scheduled runs.
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 permissions: {}
 
+concurrency:
+  group: keep-alive
+  cancel-in-progress: true
+
 jobs:
   ping:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 65
     steps:
-      - name: Ping site to prevent spin-down
-        run: curl -fsS --retry 3 --retry-delay 20 --max-time 120 https://dteazclblq.onrender.com/robots.txt
+      - name: Ping site repeatedly to prevent spin-down
+        run: |
+          for i in $(seq 1 14); do
+            echo "Ping $i at $(date -u +%FT%TZ)"
+            curl -fsS --retry 5 --retry-all-errors --retry-delay 15 --connect-timeout 30 --max-time 180 -o /dev/null https://dteazclblq.onrender.com/
+            curl -fsS --retry 5 --retry-all-errors --retry-delay 15 --connect-timeout 30 --max-time 180 https://dteazclblq.onrender.com/robots.txt
+            if [ "$i" -lt 14 ]; then sleep 240; fi
+          done
